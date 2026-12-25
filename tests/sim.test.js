@@ -186,13 +186,30 @@ describe('偏り', () => {
   });
 });
 
-describe('有名な対面（よく使われる型どうし、シングル）', () => {
+describe('有名な対面（決めた型どうし、シングル）', () => {
   const read = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), 'utf8'));
   const db = makeDB({ ...read('singles.json'), dex: read('pokedex.json'), moves: read('moves.json'), names: read('names-ja.json'), meta: read('meta.json'), history: read('history/singles.json') });
-  // メガシンカの型だと別の相性になるので、メガなしの型で比べる
-  const solo = (id) => [defaultMember(db, id, [], { noMega: true })];
+  // 使用率の一番の型は日ごとに変わる（きあいのタスキなどで勝ち負けが逆になる）ので、型は持ち物なしで決めておく
+  const PHYS = [2, 32, 0, 0, 0, 32];
+  const SPEC = [2, 0, 0, 32, 0, 32];
+  const BULKY = [32, 0, 0, 32, 0, 2];
+  const SETS = {
+    garchomp: { ability: 'Rough Skin', nature: 'Jolly', moves: ['Earthquake', 'Outrage', 'Rock Tomb', 'Flamethrower'], sp: PHYS },
+    gholdengo: { ability: 'Good as Gold', nature: 'Modest', moves: ['Make It Rain', 'Shadow Ball', 'Thunderbolt', 'Nasty Plot'], sp: SPEC },
+    sylveon: { ability: 'Pixilate', nature: 'Modest', moves: ['Hyper Voice', 'Mystical Fire', 'Quick Attack', 'Yawn'], sp: BULKY },
+    primarina: { ability: 'Torrent', nature: 'Modest', moves: ['Hydro Pump', 'Moonblast', 'Aqua Jet', 'Calm Mind'], sp: BULKY },
+    charizard: { ability: 'Blaze', nature: 'Timid', moves: ['Flamethrower', 'Air Slash', 'Solar Beam', 'Protect'], sp: SPEC },
+    kingambit: { ability: 'Defiant', nature: 'Adamant', moves: ['Kowtow Cleave', 'Sucker Punch', 'Iron Head', 'Swords Dance'], sp: [32, 32, 0, 0, 0, 2] },
+  };
+  const solo = (id) => [{ id, item: '', ...SETS[id] }];
   const win = (a, b) => matchup(db, solo(a), solo(b), { n: 60, seed: 9 });
 
+  it('決めた型の種族と技が、データにある', () => {
+    for (const [id, s] of Object.entries(SETS)) {
+      expect(db.dex[id], id).toBeTruthy();
+      for (const mv of s.moves) expect(db.moves[mv], mv).toBeTruthy();
+    }
+  });
   it('タイプ相性どおりの勝ち負けになる', () => {
     // じしん → サーフゴー、フェアリー → ガブリアス、みず → リザードン、あく → サーフゴー、はがね → ニンフィア
     expect(win('garchomp', 'gholdengo')).toBeGreaterThan(0.7);

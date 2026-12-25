@@ -56,10 +56,22 @@ describe('一番の構築の探索', () => {
     for (const x of r.ranking) expect(x.margin).toBeGreaterThan(0);
   });
   it('天気に頼るのに、構築の天気と合わないメンバーがいる構築は、候補にしない', () => {
-    const opp = buildOpponents(doubles, { n: 100, seed: 7 });
-    const misfit = opp.filter((o) => validTeam(doubles, o.team) && weatherMisfits(o.team.map((m) => memberBattler(doubles, m))).length > 0);
-    expect(misfit.length).toBeGreaterThan(0);
-    for (const o of misfit) expect(validCandidate(doubles, o.team)).toBe(false);
+    // 使用率から作った構築に、合わないメンバーがいるとは限らないので、決めた構築で確かめる
+    const db = { ...doubles, usage: {} };
+    const member = (id, ability, moves) => ({ id, item: '', ability, nature: 'Serious', moves, sp: [0, 0, 0, 0, 0, 0] });
+    const rest = [
+      member('garchomp', 'Rough Skin', ['Earthquake']),
+      member('kingambit', 'Defiant', ['Iron Head']),
+      member('sylveon', 'Pixilate', ['Hyper Voice']),
+      member('primarina', 'Torrent', ['Moonblast']),
+      member('gholdengo', 'Good as Gold', ['Shadow Ball']),
+    ];
+    const misfit = [...rest, member('charizard', 'Blaze', ['Solar Beam'])];
+    expect(validTeam(db, misfit)).toBe(true);
+    expect(weatherMisfits(misfit.map((m) => memberBattler(db, m))).map((x) => x.id)).toEqual(['charizard']);
+    expect(validCandidate(db, misfit)).toBe(false);
+    // 天気に頼らない技なら、候補になる
+    expect(validCandidate(db, [...rest, member('charizard', 'Blaze', ['Flamethrower'])])).toBe(true);
   });
   it('苦手な相手は、その種族がいる相手の構築ごとに、試合数が足りるものだけ', () => {
     const opponents = [{ team: [{ id: 'a' }, { id: 'b' }] }, { team: [{ id: 'a' }, { id: 'c' }] }];
