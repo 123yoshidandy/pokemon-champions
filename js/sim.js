@@ -98,6 +98,22 @@ function makeMon(db, member, side) {
   };
 }
 
+// メガシンカは 1 試合に 1 体：選出にメガストーンを持つポケモンが 2 体以上いれば、選んだ順の最初の 1 体だけがメガシンカする。
+// ほかは、ストーンを持ったまま、元のすがた・特性で戦う（大会の構築には、メガストーンを 2 つ持つものが多い）
+function limitMega(db, mons, members) {
+  let used = false;
+  mons.forEach((m, i) => {
+    if (!m.b.mega) return;
+    if (!used) { used = true; return; }
+    const member = members[i];
+    const abilities = db.dex[member.id].abilities;
+    const base = memberBattler(db, { ...member, item: '', ability: abilities.includes(member.ability) ? member.ability : abilities[0] });
+    m.b = { ...base, item: member.item };
+    m.name = base.name;
+    m.max = m.hp = base.stats[0];
+  });
+}
+
 // ダメージ計算に渡す形
 const view = (m) => ({ ...m.b, item: m.item, boosts: m.boosts, status: m.status, hpPct: (m.hp / m.max) * 100 });
 
@@ -105,7 +121,9 @@ function newBattle(db, teams, picks, seed) {
   const doubles = db.doubles;
   const r = rng(seed);
   const sides = teams.map((team, s) => {
-    const mons = picks[s].map((id) => makeMon(db, team.find((m) => m.id === id), s));
+    const members = picks[s].map((id) => team.find((m) => m.id === id));
+    const mons = members.map((m) => makeMon(db, m, s));
+    limitMega(db, mons, members);
     const n = doubles ? 2 : 1;
     return { mons, active: mons.slice(0, n), reserve: mons.slice(n), tailwind: 0, reflect: 0, lightScreen: 0, veil: 0, fainted: 0 };
   });

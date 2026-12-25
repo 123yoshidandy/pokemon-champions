@@ -115,9 +115,10 @@ export function renderSuggest(app, root) {
   const modeBody = {
     best: pre
       ? [h('p', { class: 'muted small' }, pre.seeds
-        ? `使用率の上位50体の、よく使われる型だけで組み、ありそうな相手の構築${pre.opponents}個と、選出からターンを追って戦わせるシミュレーションで強かった構築の候補です。探索を${pre.seeds.length}通りのシードでまわし、それぞれで勝率が最も高かった構築を、共通の相手で測り直して並べています（${dateTime(pre.generatedAt)} に計算）。`
-        : `ありそうな相手の構築${pre.opponents}個と、選出からターンを追って戦わせるシミュレーションで強かった構築の候補です（${dateTime(pre.generatedAt)} に計算）。`),
-        h('p', { class: 'warnings' }, '自作のシミュレーターの結果で、相手は使用率から組み立てた構築です。勝率は実戦より高く出ます。考察の候補として使ってください。')]
+        ? `使用率の上位50体の、よく使われる型だけで組み、${opponentLabel(pre)}と、選出からターンを追って戦わせるシミュレーションで強かった構築の候補です。探索を${pre.seeds.length}通りのシードでまわし、それぞれで勝率が最も高かった構築を、共通の相手で測り直して並べています（${dateTime(pre.generatedAt)} に計算）。`
+        : `${opponentLabel(pre)}と、選出からターンを追って戦わせるシミュレーションで強かった構築の候補です（${dateTime(pre.generatedAt)} に計算）。`),
+        pre.opponentInfo?.tournament ? tournamentSource(pre.opponentInfo) : null,
+        h('p', { class: 'warnings' }, `自作のシミュレーターの結果で、相手は${pre.opponentInfo?.tournament ? '大会の構築と、使用率から組み立てた構築' : '使用率から組み立てた構築'}です。勝率は実戦より高く出ます。考察の候補として使ってください。`)]
       : [h('p', { class: 'muted small' }, `条件を選ばずに、上位${BEST_OPTS.pool}体から、上位${BEST_OPTS.threats}体に一番勝てる構築を1つに絞ります。${precomputed.data === undefined ? '' : db.doubles ? '（対戦のシミュレーションによる計算が、まだこのデータにはないので、この場で簡単に計算します）' : '（シングルは、対戦のシミュレーションによる計算をしていないので、この場で簡単に計算します）'}`)],
     custom: [
       h('h2', {}, '軸'),
@@ -152,6 +153,21 @@ export function renderSuggest(app, root) {
     pre ? results(app, db, precomputed.desc.get(app.key), { style: '', threats: BEST_OPTS.threats })
       : state.result ? results(app, db, state.result.list) : null,
   );
+}
+
+// 相手の構築の数え方（大会の構築を使った計算は、内訳を出す）
+function opponentLabel(pre) {
+  const info = pre.opponentInfo;
+  return info?.tournament
+    ? `相手の構築${pre.opponents}個（実際の大会の上位の構築${info.tournament}個と、使用率から作った構築${info.usage}個）`
+    : `ありそうな相手の構築${pre.opponents}個`;
+}
+
+// 大会の構築の出典と、相手の中での作り方
+function tournamentSource(info) {
+  return h('p', { class: 'source' },
+    `大会の構築は、レギュレーション${info.regulation}の${info.tournaments}大会（${info.from}〜${info.to}）の上位8人まで。順位・人数・新しさで重みを付け、相手全体の${Math.round(info.share * 100)}%ほどにしています。能力ポイントは使用率から当てています。出典: `,
+    h('a', { href: 'https://play.limitlesstcg.com/', target: '_blank', rel: 'noopener' }, 'Limitless'));
 }
 
 function results(app, db, list, info = state.result) {
