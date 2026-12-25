@@ -68,8 +68,12 @@ describe('構築の提案', () => {
     expect(stylesFor(singles).map(([k]) => k)).not.toContain('carry');
   });
   it('スタイルの技は、まもるを残して入れ替える', () => {
-    const m = styleMember(doubles, { id: 'primarina', moves: ['Protect', 'Moonblast', 'Hyper Voice', 'Calm Mind'] }, 'perish');
-    expect(m.moves).toEqual(['Protect', 'Moonblast', 'Hyper Voice', 'Perish Song']);
+    // 採用率は日ごとに変わるので、決めた値で確かめる
+    const withPct = (p) => ({ ...doubles, usage: { primarina: { moves: [['Hyper Voice', 90], ['Perish Song', p]] } } });
+    const base = { id: 'primarina', moves: ['Protect', 'Moonblast', 'Hyper Voice', 'Calm Mind'] };
+    expect(styleMember(withPct(6), base, 'perish').moves).toEqual(['Protect', 'Moonblast', 'Hyper Voice', 'Perish Song']);
+    // 採用率が低すぎる技には入れ替えない
+    expect(styleMember(withPct(4), base, 'perish').moves).toEqual(base.moves);
   });
   it('ダブルでは、味方を助ける技や特性を持つメンバーが入る', () => {
     const r = suggestTeams(doubles, [], { pool: 40, threats: 30, results: 2 });
