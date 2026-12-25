@@ -19,6 +19,9 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: node scripts/fetch-data.mjs
+      # 実際の大会の構築（強い候補の相手に使う）。取れなくても、前のファイルのまま使用率の更新を続ける
+      - run: node scripts/fetch-tournaments.mjs
+        continue-on-error: true
       # 取得元の形が変わって壊れたデータを公開しないよう、テストが通ったときだけコミットする
       - run: npm test
       - name: 変わっていればコミット
