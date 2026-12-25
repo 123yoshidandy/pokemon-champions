@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 「一番の構築」を、相手の構築群との対戦のシミュレーションで探し、data/best-teams.json に書き出す。
-// 手元の data/ だけを使う（取得はしない）。データの版と設定が前回と同じルールは、計算し直さない。
+// 手元の data/ だけを使う（取得はしない）。データの版・大会の構築・設定が前回と同じルールは、計算し直さない。
 //
 // 使い方:
 //   node scripts/best-teams.mjs [--force] [--quick] [--only <ルール>]   ルールを順に計算して data/best-teams.json に書く
@@ -46,22 +46,27 @@ const writeJSON = (f, obj) => writeFile(f, JSON.stringify(obj) + '\n');
 
 const meta = await readJSON('meta.json');
 const prev = await readJSON(OUT, null);
+// 実際の大会の構築（scripts/fetch-tournaments.mjs。なければ、使用率から作る構築だけを相手にする）
+const tournaments = await readJSON('tournament-teams.json', null);
+// 大会の顔ぶれが変わったら、計算し直す
+const tournamentsKey = tournaments?.tournaments.map((t) => t.url.split('/').at(-2)).join(',') ?? '';
 
 // 1 つのルールの結果（版と設定が前回と同じなら、前回の結果）
 async function compute(rule) {
   const old = prev?.rules?.[rule];
-  if (!force && !quick && old?.sourceVersion === meta.sourceVersion && JSON.stringify(old.settings) === JSON.stringify(SETTINGS)) {
-    console.log(`${rule}: データの版と設定が前回と同じ（${meta.sourceVersion}）なので、前回の結果を使います`);
+  if (!force && !quick && old?.sourceVersion === meta.sourceVersion && (old.tournamentsKey ?? '') === tournamentsKey && JSON.stringify(old.settings) === JSON.stringify(SETTINGS)) {
+    console.log(`${rule}: データの版・大会の構築・設定が前回と同じ（${meta.sourceVersion}）なので、前回の結果を使います`);
     return old;
   }
   const db = await loadRuleDB(rule);
   const t = Date.now();
   console.log(`${rule}: 探索を始めます（シード ${SETTINGS.seed}）`);
-  const res = searchBest(db, { ...SETTINGS, log: (s) => console.log(`${rule} ${s}`) });
+  const res = searchBest(db, { ...SETTINGS, tournaments, log: (s) => console.log(`${rule} ${s}`) });
   const seconds = Math.round((Date.now() - t) / 1000);
   console.log(`${rule}: ${seconds}秒 候補${res.candidates}個（評価した構築 ${res.explored}個）。今の提案の1位は ${p(res.baseline.winRate)}（±${p(res.baseline.margin)}・${res.baseline.games}試合）`);
+  console.log(`${rule}: 相手は、大会の構築${res.opponentInfo.tournament}個と、使用率から作った構築${res.opponentInfo.usage}個`);
   logRanking(res.ranking);
-  return { ...res, seconds, sourceVersion: meta.sourceVersion, dataDate: meta.date, settings: SETTINGS, generatedAt: new Date().toISOString() };
+  return { ...res, tournamentsKey, seconds, sourceVersion: meta.sourceVersion, dataDate: meta.date, settings: SETTINGS, generatedAt: new Date().toISOString() };
 }
 
 const p = (v) => `${(v * 100).toFixed(1)}%`;
@@ -94,7 +99,7 @@ async function merge(results) {
     // 各シードの 1 位を候補として集め（同じ構築は 1 つ）、共通の相手の構築群で測り直して並べる
     const tops = parts.map((r) => r.result.ranking[0].team.filter(Boolean));
     const ranking = finalRace(db, tops, {
-      opponents: first.settings.opponents, keep: tops.length, seed: 99, log: (s) => console.log(`${rule} ${s}`),
+      opponents: first.settings.opponents, keep: tops.length, seed: 99, tournaments, log: (s) => console.log(`${rule} ${s}`),
     }).map((x) => ({ ...x, fromSuggestion: parts.some((r) => r.result.ranking.some((y) => y.fromSuggestion && teamKeyOf(y.team) === teamKeyOf(x.team))) }));
     logRanking(ranking);
     out.rules[rule] = {

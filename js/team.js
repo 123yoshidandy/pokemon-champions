@@ -48,6 +48,41 @@ function natureAndSpread(db, u, moves, item) {
   return { nature, sp: (pool[0] ?? spreads[0])?.slice() ?? [0, 0, 0, 0, 0, 0] };
 }
 
+/**
+ * 技と性格が決まっている型（大会の構築など）の能力ポイントを、同じポケモンでよく使われる配分から当てる。
+ * 攻撃技の分類と、性格で上げ下げする能力に合うものを優先する。性格がないときは、技に合うものを選ぶ
+ * @returns { nature, sp }
+ */
+export function spreadFor(db, id, moves, item, nature) {
+  const u = usageOf(db, id);
+  if (!NATURES[nature]) return natureAndSpread(db, u, moves, item);
+  const [up, down] = NATURES[nature];
+  const count = (cat) => moves.filter((m) => moveData(db, m)?.cat === cat).length;
+  const [phys, spec] = [count('Physical'), count('Special')];
+  const main = down === 'atk' ? 'spa' : down === 'spa' ? 'atk' : phys > spec ? 'atk' : spec > phys ? 'spa' : null;
+  const at = (k) => STATS.indexOf(k);
+  const half = SP_MAX / 2;
+  // 条件を順にかけ、どれも合わなくなる条件は飛ばす
+  const wants = [
+    main && ((sp) => sp[at(main)] >= half),
+    up && ((sp) => sp[at(up)] >= half),
+    down === 'spe' && ((sp) => sp[at('spe')] < half),
+    item === 'Focus Sash' && ((sp) => sp[0] < half),
+  ].filter(Boolean);
+  let pool = u.spreads.map((x) => x[1]);
+  for (const want of wants) {
+    const next = pool.filter(want);
+    if (next.length) pool = next;
+  }
+  if (pool.length) return { nature, sp: pool[0].slice() };
+  // 使用率の配分がないポケモンは、攻撃とすばやさ（遅くする性格なら HP）に振る
+  const sp = [2, 0, 0, 0, 0, 0];
+  sp[at(main ?? 'atk')] = SP_MAX;
+  if (down === 'spe') [sp[0], sp[2]] = [SP_MAX, 2];
+  else sp[at('spe')] = SP_MAX;
+  return { nature, sp };
+}
+
 // よく使われている型で埋める。持ち物はチーム内で重ならないようにし、技・性格・能力ポイントは持ち物に合わせる
 // noMega: メガストーンを持たせない（チームにすでにメガシンカがいる前提で比べるとき）
 export function defaultMember(db, id, team = [], { noMega = false } = {}) {
