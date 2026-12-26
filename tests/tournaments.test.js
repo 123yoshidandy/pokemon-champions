@@ -5,7 +5,8 @@ import { spreadFor } from '../js/team.js';
 import { buildOpponents, opponentPool, subsetOpponents } from '../js/opponents.js';
 import { tournamentOpponents, tournamentShare } from '../js/tournaments.js';
 import { _internal } from '../js/sim.js';
-import { regulationOf, currentRegulation, selectTournaments, makeLookup, topTeams } from '../scripts/fetch-tournaments.mjs';
+import { regulationOf, currentRegulation, selectTournaments, makeLookup, topTeams, allEntries } from '../scripts/fetch-tournaments.mjs';
+import { encodeResults, decodeResults, summarize, pokemonStats, comboStats, minUse } from '../js/results.js';
 
 const mon = (name, extra = {}) => ({ name, base: name, types: ['Normal'], abilities: ['Basic'], stats: [180, 120, 100, 120, 100, 100], weight: 50, megas: [], ...extra });
 const mega = (name) => mon(name, { megas: [{ title: `Mega ${name}`, form: 'Mega', types: ['Fire'], abilities: ['Drought'], stats: [180, 160, 120, 160, 120, 130], weight: 90 }] });
@@ -162,5 +163,55 @@ describe('メガストーンを2つ持つ構築', () => {
     expect(bravo.b.stats[1]).toBeLessThan(alpha.b.stats[1]);
     const [first, second] = start(['bravo', 'alpha', 'charlie', 'delta']);
     expect([first.b.mega, second.b.mega]).toEqual([true, false]);
+  });
+});
+
+describe('全参加者の実績', () => {
+  const lookup = makeLookup({ dex: DEX, moves: MOVES, items: ['Leftovers', 'Alphaite'] });
+  const player = (placing, wins, losses, ids, extra = {}) => ({ name: 'someone', player: 'someone-id', country: 'XX', placing, record: { wins, losses, ties: 1 }, drop: null, decklist: ids.map((id) => ({ id, name: id, item: 'leftovers', attacks: ['Nothing'] })), ...extra });
+  const six = IDS.slice(0, 6);
+  const file = (entries) => encodeResults({ source: 'x', regulation: 'M-D', tournaments: [{ name: 'T', date: '2026-12-20T00:00:00.000Z', players: 64, url: 'https://example.test/1', entries }] });
+
+  it('1戦もしていない人・6体そろわない構築は除く。途中で棄権した人は数える', () => {
+    const entries = allEntries(lookup, [
+      player(3, 2, 1, six, { drop: 3 }), player(1, 5, 0, six), player(2, 0, 0, six), player(4, 1, 1, six.slice(0, 5)), player(5, 1, 1, [...six.slice(0, 5), 'unknown']),
+    ]);
+    expect(entries.map((e) => [e.placing, e.wins, e.losses])).toEqual([[3, 2, 1], [1, 5, 0]]);
+    expect(entries[0].team[0]).toEqual(['alpha', 'Leftovers']);
+  });
+
+  it('順位の順に並べて詰め、元に戻せる。参加者の名前・ID・国は残さない', () => {
+    const entries = allEntries(lookup, [player(3, 2, 1, six), player(1, 5, 0, IDS.slice(6, 12))]);
+    const data = file(entries);
+    expect(data.tournaments[0].entries.map((e) => e[0])).toEqual([1, 3]);
+    expect(data.keys).toHaveLength(12);
+    expect(decodeResults(data).tournaments[0].entries).toEqual([entries[1], entries[0]]);
+    expect(JSON.stringify(data)).not.toMatch(/someone|XX/);
+  });
+
+  it('使用数の下限は、構築が少ないときは割合で下げる', () => {
+    expect([minUse('pokemon', 1684), minUse('mega', 1500), minUse(6, 5000)]).toEqual([60, 30, 5]);
+    expect([minUse('pokemon', 750), minUse(2, 150), minUse(6, 10)]).toEqual([30, 4, 2]);
+  });
+
+  it('ポケモンはメガストーンごとに分け、組み合わせは種族で数える', () => {
+    const team = (stone) => six.map((id) => [id, id === 'alpha' ? stone : 'Leftovers']);
+    const summary = summarize(db, file([
+      { placing: 1, wins: 6, losses: 0, team: team('Alphaite') },
+      { placing: 9, wins: 1, losses: 3, team: team('Alphaite') },
+      { placing: 10, wins: 3, losses: 3, team: team('Leftovers') },
+      { placing: 11, wins: 0, losses: 4, team: IDS.slice(6, 12).map((id) => [id, '']) },
+    ]));
+    expect(summary.base).toBeCloseTo(10 / 20);
+    const rows = pokemonStats(db, summary);
+    const mega = rows.find((r) => r.id === 'alpha' && r.stone === 'Alphaite');
+    expect(mega).toMatchObject({ n: 2, wins: 7, games: 10, rate: 0.7, topRate: 0.5 });
+    expect(mega.adjusted).toBeCloseTo((7 + 0.5 * 100) / 110);
+    // 下限（構築が少ないので 2）に満たないものは出さない
+    expect(rows.some((r) => r.id === 'alpha' && !r.stone)).toBe(false);
+    const pair = comboStats(summary, 2).find((r) => r.key === 'alpha+bravo');
+    expect(pair).toMatchObject({ n: 3, wins: 10, games: 16 });
+    expect(comboStats(summary, 2, { include: 'golf' })).toEqual([]);
+    expect(comboStats(summary, 6)[0].adjusted).toBeCloseTo((10 + 0.5 * 30) / 46);
   });
 });

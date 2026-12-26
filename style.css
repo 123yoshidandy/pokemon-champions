@@ -141,6 +141,7 @@ h3 { font-size: 13px; margin: 12px 0 6px; color: var(--muted); font-weight: 600;
 }
 
 .tabbar a.active { color: var(--accent); }
+.tabbar a[hidden] { display: none; }
 
 .icon { display: inline-flex; width: 22px; height: 22px; }
 .icon svg { width: 100%; height: 100%; }
@@ -501,6 +502,26 @@ select.top-n { padding: 4px 8px; }
 .suggest-mon-head .slot-name { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suggest-mon-head .poke-icon { width: 28px; height: 28px; margin: -4px -2px -4px -4px; }
 .suggest .reasons { margin-top: 8px; }
+
+/* ---------- 大会 ---------- */
+
+.notes { margin: 4px 0; padding-left: 1.3em; }
+.ext-link.inline { display: inline; margin: 0; }
+.rank-badge.sub { background: var(--card2); color: var(--text); border: 1px solid var(--line); }
+.event-actions { margin-left: auto; }
+.event-name { margin: 0 0 8px; overflow-wrap: anywhere; }
+.event-moves { display: flex; flex-direction: column; font-size: 12px; margin-top: 2px; }
+.event-moves span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event-sp { font-size: 11px; font-variant-numeric: tabular-nums; }
+.stat-card { padding: 8px 10px; }
+.stat-link { display: flex; align-items: center; gap: 8px; text-decoration: none; }
+.stat-main { display: flex; flex-direction: column; min-width: 0; }
+.stat-name { font-weight: 800; }
+.stat-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.stat-rate { font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
+.combo-mons { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 2px; }
+.combo-mon { display: inline-flex; align-items: center; gap: 2px; text-decoration: none; font-weight: 700; font-size: 13px; }
+.combo-mon .poke-icon { width: 32px; height: 32px; }
 
 /* ---------- 選出 ---------- */
 

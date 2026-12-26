@@ -14,7 +14,7 @@ const SAME_CORE = 5;
 export const tournamentShare = (clusters) => SHARE * Math.min(1, clusters / FULL_SHARE_TEAMS);
 
 // 大会の 1 体を、相手の型にする（能力ポイントは公開されないので、使用率の配分を当てる）
-function toMember(db, m) {
+export function toMember(db, m) {
   const moves = m.moves.filter(Boolean);
   const { nature, sp } = spreadFor(db, m.id, moves, m.item, m.nature);
   const ability = m.ability || usageOf(db, m.id).abilities[0]?.[0] || db.dex[m.id].abilities[0];
