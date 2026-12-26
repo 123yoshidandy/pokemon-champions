@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// 実際の大会（Limitless の公開 API）の上位の構築を取得し、data/tournament-teams.json に書き出す。
-// 強い候補の計算（js/best.js）で、相手の構築に使う。参加者の名前・ID・国は書き出さない。
+// 実際の大会（Limitless の公開 API）の構築を取得し、次の2つに書き出す。参加者の名前・ID・国は書き出さない。
+//   data/tournament-teams.json    新しい20大会の上位の構築（技・性格まで）。強い候補の相手と、大会の画面に使う
+//   data/tournament-results.json  全参加者の順位・戦績・6体と持ち物。大会の画面の集計に使う。同じ規定の間は積み上げる
 //
 // 使い方: node scripts/fetch-tournaments.mjs [--raw <dir>]
 //   --raw <dir>  順位表の生の JSON を <dir> に残す（あれば、取り直さずにそこから読む）。
@@ -10,10 +11,13 @@ import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { NATURES } from '../js/stats.js';
+import { encodeResults, decodeResults } from '../js/results.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'data');
 const OUT = path.join(DATA, 'tournament-teams.json');
+const RESULTS = path.join(DATA, 'tournament-results.json');
+const SOURCE = 'https://play.limitlesstcg.com/';
 const API = 'https://play.limitlesstcg.com/api';
 const PAGE = 'https://play.limitlesstcg.com/tournament';
 const UA = 'champions-team-fetcher';
@@ -91,10 +95,15 @@ export function makeLookup({ dex, moves, items }) {
   };
 }
 
+const speciesOf = (lookup, raw) => {
+  const key = norm(raw.id);
+  return lookup.species.get(key) ?? lookup.species.get(SPECIES_ALIASES[key]) ?? lookup.species.get(norm(raw.name));
+};
+const itemOf = (lookup, raw) => lookup.items.get(norm(raw.item)) ?? String(raw.item ?? '').trim();
+
 // 1体分。図鑑にない種族や技があれば { error }
 function convertMember(lookup, raw) {
-  const key = norm(raw.id);
-  const id = lookup.species.get(key) ?? lookup.species.get(SPECIES_ALIASES[key]) ?? lookup.species.get(norm(raw.name));
+  const id = speciesOf(lookup, raw);
   if (!id) return { error: `種族 ${raw.name ?? raw.id}` };
   const moves = [];
   for (const name of (raw.attacks ?? []).filter(Boolean).slice(0, 4)) {
@@ -106,7 +115,7 @@ function convertMember(lookup, raw) {
   // 特性は、そのすがたにあるものだけ。性格も、ない名前は空にする（相手にするときに、使用率から補う）
   const ability = lookup.dex[id].abilities.find((a) => norm(a) === norm(raw.ability)) ?? '';
   const nature = Object.keys(NATURES).find((n) => norm(n) === norm(raw.nature)) ?? '';
-  const item = lookup.items.get(norm(raw.item)) ?? String(raw.item ?? '').trim();
+  const item = itemOf(lookup, raw);
   return { member: { id, item, ability, nature, moves } };
 }
 
@@ -127,6 +136,20 @@ export function topTeams(lookup, standings) {
     teams.push({ placing: p.placing, record: { wins, losses, ties }, team: members.map((m) => m.member) });
   }
   return { teams, skipped };
+}
+
+// 順位表から、全参加者の戦績と6体を取り出す。途中で棄権した人は、戦った分を数える。
+// 1戦もしていない人、6体そろわない構築、図鑑にない種族がいる構築は除く
+export function allEntries(lookup, standings) {
+  const entries = [];
+  for (const p of standings) {
+    const { wins = 0, losses = 0 } = p.record ?? {};
+    if (!(wins + losses) || p.decklist?.length !== 6) continue;
+    const team = p.decklist.map((m) => [speciesOf(lookup, m), itemOf(lookup, m)]);
+    if (team.some(([id]) => !id)) continue;
+    entries.push({ placing: p.placing ?? 0, wins, losses, team });
+  }
+  return entries;
 }
 
 // ---------- 通信 ----------
@@ -184,15 +207,21 @@ async function main() {
   }
   console.log(`規定 ${regulation}: ${tournaments.length}大会`);
 
+  // 実績は、同じ規定のものを積み上げる（規定が変わったら、新しい規定の大会だけになる）
+  const prevResults = await readJSON(RESULTS, null);
+  const results = new Map(prevResults?.regulation === regulation ? decodeResults(prevResults).tournaments.map((t) => [t.url, t]) : []);
+
   const out = [];
   let failures = 0;
   let fetched = 0;
   for (const t of tournaments) {
     const url = `${PAGE}/${t.id}/standings`;
-    if (have.has(url)) {
-      out.push(have.get(url));
+    const old = have.get(url);
+    if (old && results.has(url)) {
+      out.push(old);
       continue;
     }
+    // 片方のファイルにしかない大会は、順位表を読み直して、ない方だけを作る
     const rawFile = rawDir && path.join(rawDir, `${t.id.replace(/[^A-Za-z0-9_-]/g, '')}.json`);
     let standings = rawFile ? await readJSON(rawFile, null) : null;
     if (!standings) {
@@ -204,26 +233,39 @@ async function main() {
       } catch (e) {
         console.warn(`取れませんでした: ${e.message}`);
         if (++failures >= MAX_CONSECUTIVE_FAILURES) throw new Error(`${MAX_CONSECUTIVE_FAILURES}件続けて失敗したので打ち切ります。前のファイルを残します`);
+        if (old) out.push(old);
         continue;
       }
       if (rawFile) await writeFile(rawFile, JSON.stringify(standings));
     }
-    out.push({ name: t.name, date: t.date, players: t.players, url, ...topTeams(lookup, standings) });
+    const head = { name: t.name, date: t.date, players: t.players, url };
+    out.push(old ?? { ...head, ...topTeams(lookup, standings) });
+    if (!results.has(url)) results.set(url, { ...head, entries: allEntries(lookup, standings) });
   }
-
-  const count = out.reduce((a, t) => a + t.teams.length, 0);
-  if (!count) {
-    console.log('使える構築がありません。前のファイルを残します');
-    return;
-  }
-  const skipped = {};
-  for (const t of out) for (const [why, n] of Object.entries(t.skipped)) skipped[why] = (skipped[why] ?? 0) + n;
   console.log(`順位表を取得: ${fetched}件`);
-  console.log(`${out.length}大会・${count}構築`);
-  console.log('飛ばした構築:', JSON.stringify(skipped));
-  await writeFile(`${OUT}.tmp`, JSON.stringify({ source: 'https://play.limitlesstcg.com/', regulation, tournaments: out }) + '\n');
-  await rename(`${OUT}.tmp`, OUT);
+
+  const count = out.reduce((n, t) => n + t.teams.length, 0);
+  if (count) {
+    const skipped = {};
+    for (const t of out) for (const [why, n] of Object.entries(t.skipped)) skipped[why] = (skipped[why] ?? 0) + n;
+    console.log(`上位の構築: ${out.length}大会・${count}構築`);
+    console.log('飛ばした構築:', JSON.stringify(skipped));
+    await writeJSON(OUT, { source: SOURCE, regulation, tournaments: out });
+  } else console.log('使える上位の構築がありません。前のファイルを残します');
+
+  const all = [...results.values()].sort((a, b) => b.date.localeCompare(a.date) || a.url.localeCompare(b.url));
+  const total = all.reduce((n, t) => n + t.entries.length, 0);
+  if (total) {
+    console.log(`実績: ${all.length}大会・${total}構築`);
+    await writeJSON(RESULTS, encodeResults({ source: SOURCE, regulation, tournaments: all }));
+  }
 }
+
+// 書きかけのファイルを残さないように、別の名前に書いてから置き換える
+const writeJSON = async (file, obj) => {
+  await writeFile(`${file}.tmp`, JSON.stringify(obj) + '\n');
+  await rename(`${file}.tmp`, file);
+};
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await main().catch((e) => {

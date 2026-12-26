@@ -165,7 +165,7 @@ function opponentLabel(pre) {
 
 // 大会の構築の出典と、相手の中での作り方
 function tournamentSource(info) {
-  return h('p', { class: 'source' },
+  return h('p', { class: 'muted small' },
     `大会の構築は、レギュレーション${info.regulation}の${info.tournaments}大会（${info.from}〜${info.to}）の上位8人まで。順位・人数・新しさで重みを付け、相手全体の${Math.round(info.share * 100)}%ほどにしています。能力ポイントは使用率から当てています。出典: `,
     h('a', { href: 'https://play.limitlesstcg.com/', target: '_blank', rel: 'noopener' }, 'Limitless'));
 }

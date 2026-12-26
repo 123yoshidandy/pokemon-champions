@@ -8,6 +8,7 @@ import { renderTeam } from './views/team.js';
 import { renderSelect } from './views/select.js';
 import { renderCalc } from './views/calc.js';
 import { renderSuggest } from './views/suggest.js';
+import { renderEvents } from './views/events.js';
 
 const view = document.getElementById('view');
 
@@ -29,6 +30,7 @@ window.__app = app;
 const ROUTES = [
   [/^#\/p\/([\w-]+)$/, 'ranking', (m) => renderDetail(app, view, m[1])],
   [/^#\/team(?:\?t=([\w-]+))?$/, 'team', (m) => renderTeam(app, view, m[1])],
+  [/^#\/events$/, 'events', () => renderEvents(app, view)],
   [/^#\/suggest$/, 'suggest', () => renderSuggest(app, view)],
   [/^#\/select$/, 'select', () => renderSelect(app, view)],
   [/^#\/calc$/, 'calc', () => renderCalc(app, view)],
@@ -81,6 +83,8 @@ const showRule = () => {
   ruleBtn.classList.toggle('on', app.megaRule);
   ruleBtn.setAttribute('aria-pressed', String(app.megaRule));
   document.body.classList.toggle('mega-rule', app.megaRule);
+  // 大会の実績は、ふつうのダブルだけ
+  document.querySelector('.tabbar a[data-tab="events"]').hidden = app.format !== 'doubles' || app.megaRule;
 };
 ruleBtn.addEventListener('click', async () => {
   app.megaPref = !app.megaPref;
