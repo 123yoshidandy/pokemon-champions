@@ -533,7 +533,7 @@ function battleView(app, team) {
       h('p', { class: 'muted small' }, `Pokémon Showdown の公開リプレイ${data.battles}試合（レギュレーション ${data.regulation}・${data.from.slice(5).replace('-', '/')}〜${data.to.slice(5).replace('-', '/')}）の集計から。`),
       h('p', {}, '環境全体への相性の見込み ', h('strong', {}, `${points(o.edge)}ポイント`), h('span', { class: 'muted small' }, `（6体のうち${o.known}体が集計にある）`)),
       h('ul', { class: 'muted small notes' },
-        h('li', {}, '同じ腕の相手に、勝率が50%からどれだけ動くかの目安。大会の構築では、上位1割が+0.9以上、下位1割が−1.0以下'),
+        h('li', {}, '同じ腕の相手に、勝率が50%からどれだけ動くかの目安。大会の構築では、上位1割が+1.1以上、下位1割が−1.2以下'),
         h('li', {}, 'ポケモンどうしの相性を足し合わせて、小さめに見積もった値。技や持ち物の違い、選出の仕方は入らない'),
       ),
       o.leads.length ? [h('h3', {}, 'この6体でよく使われる先発'), h('ol', { class: 'suggest-list' }, o.leads.slice(0, 6).map((l) => h('li', { class: 'card stat-card' },
