@@ -217,14 +217,14 @@ describe('全参加者の実績', () => {
 });
 
 describe('構築の解説へのリンク', () => {
-  const data = { articles: [{ title: 'x', regulation: 'M-D', core: ['a', 'b'], team: ['a', 'b', 'c', 'd', 'e', 'f'] }] };
+  const data = { articles: [{ title: 'x', regulation: 'M-D', team: ['a', 'b', 'c', 'd', 'e', 'f'] }] };
   const team = (...ids) => ids.map((id) => ({ id }));
-  it('軸がすべて入った構築にだけ出し、同じ数を数える', () => {
-    expect(articlesFor(data, 'M-D', team('a', 'b', 'c', 'x', 'y', 'z'))[0].same).toBe(3);
-    expect(articlesFor(data, 'M-D', team('a', 'c', 'd', 'e', 'f', 'z'))).toEqual([]);
+  it('5体以上が同じ構築にだけ出し、同じ数を数える', () => {
+    expect(articlesFor(data, 'M-D', team('a', 'b', 'c', 'd', 'e', 'z'))[0].same).toBe(5);
+    expect(articlesFor(data, 'M-D', team('a', 'b', 'c', 'd', 'y', 'z'))).toEqual([]);
   });
   it('規定が違うときと、データがないときは出さない', () => {
-    expect(articlesFor(data, 'M-E', team('a', 'b'))).toEqual([]);
+    expect(articlesFor(data, 'M-E', team('a', 'b', 'c', 'd', 'e', 'f'))).toEqual([]);
     expect(articlesFor(null, 'M-D', team('a', 'b'))).toEqual([]);
   });
 });
