@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { makeLookup } from '../scripts/fetch-tournaments.mjs';
 import { parseBattle, battleStats, rateOf } from '../scripts/battle-stats.mjs';
-import { battleRows, battleDetail } from '../js/battles.js';
+import { battleRows, battleDetail, teamOutlook } from '../js/battles.js';
 
 const names = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot'];
 const dex = Object.fromEntries(names.map((name) => [name.toLowerCase(), { name, abilities: ['Basic'], megas: [] }]));
@@ -61,5 +61,19 @@ describe('公開リプレイの集計', () => {
     expect(d.vs.map((r) => [r.id, r.verdict])).toEqual([['bravo', 'bad']]);
     expect(battleDetail({ dex }, data, 'bravo').vs[0].verdict).toBe('');
     expect(battleDetail({ dex }, data, 'nothing')).toBe(null);
+  });
+
+  it('構築の相性は、6体の差を件数で縮めて足し、苦手な順に並べる。自分も使う相手は除く', () => {
+    const mon = (use, vs, leads = []) => ({ all: [500, 0.5, 0.5, 0.02], use, seen: 0.7, lead: 0.4, leads, vs });
+    const data = { keys: ['alpha', 'bravo', 'charlie', 'delta'], mons: [
+      mon(0.5, [[1, 200, 0.6, 0.5, 0.04], [2, 200, 0.4, 0.5, 0.04], [3, 200, 0.6, 0.5, 0.04]], [[['alpha', 'bravo'], 60, 0.5, 0.5, 0.06], [['alpha', 'charlie'], 90, 0.5, 0.5, 0.05]]),
+      mon(0.5, [[2, 200, 0.3, 0.5, 0.04]], [[['alpha', 'bravo'], 70, 0.55, 0.5, 0.06]]), mon(0.4, []), mon(0.1, []),
+    ] };
+    const o = teamOutlook({ dex }, data, [{ id: 'alpha', item: '' }, { id: 'bravo', item: '' }, { id: 'echo', item: '' }, null]);
+    expect(o.known).toBe(2);
+    expect(o.foes.map((f) => f.id)).toEqual(['charlie', 'delta']);
+    expect(o.foes[0].edge).toBeCloseTo(-0.06 * 0.15, 6);
+    expect(o.edge).toBeCloseTo(0.4 * -0.06 * 0.15 + 0.1 * 0.06 * 0.05, 6);
+    expect(o.leads.map((l) => [l.ids, l.n])).toEqual([[['alpha', 'bravo'], 70]]);
   });
 });

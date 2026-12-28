@@ -68,9 +68,11 @@ export function rateOf(rows) {
 export function battleStats(battles, min = MIN) {
   const mons = new Map();
   const vs = new Map();
+  const holders = new Map();
   const push = (map, key, row) => (map.get(key) ?? map.set(key, []).get(key)).push(row);
   for (const sides of battles) {
     sides.forEach((s, i) => {
+      for (const k of s.keys) holders.set(k, (holders.get(k) ?? 0) + 1);
       const o = sides[1 - i];
       const row = { won: +s.won, player: s.player, foe: o.player, diff: s.diff, seen: s.seen };
       for (const m of s.team) {
@@ -94,6 +96,7 @@ export function battleStats(battles, min = MIN) {
       for (const r of rows) push(leads, r.seen.slice(0, 2).sort().join('+'), r);
       return {
         all: cells(rows),
+        use: r3(holders.get(key) / (battles.length * 2)),
         seen: r3(rows.filter((r) => r.seen.includes(r.id)).length / rows.length),
         lead: r3(rows.filter((r) => r.seen.slice(0, 2).includes(r.id)).length / rows.length),
         leads: [...leads].filter(([, l]) => enough(l, min.lead)).sort(byCount).slice(0, MAX_LEADS).map(([k, l]) => [k.split('+'), ...cells(l)]),

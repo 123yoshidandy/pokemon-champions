@@ -5,7 +5,7 @@ import { summarize, pokemonStats, comboStats, byRate, byUse, minUse } from '../r
 import { toMember, articlesFor } from '../tournaments.js';
 import { battleRows, battleDetail } from '../battles.js';
 import { normalizeTeam } from '../team.js';
-import { saveTeam } from './common.js';
+import { saveTeam, whole, battleName, battleLine } from './common.js';
 import * as store from '../store.js';
 
 const TABS = [['teams', '勝っている構築'], ['pokemon', 'ポケモン'], ['combo', '組み合わせ'], ['battle', '相性']];
@@ -183,13 +183,6 @@ function combos(db, set) {
 }
 
 // ---------- 実戦の相性（公開リプレイ） ----------
-
-const whole = (v) => `${(v * 100).toFixed(0)}%`;
-const battleName = (db, r) => (r.stone ? battleForm(db, r.id, r.stone).name : jaPokemon(db, r.id));
-const battleLine = (s) => h('span', { class: 'stat-line' },
-  h('span', { class: `stat-rate ${s.verdict}` }, whole(s.rate)),
-  h('span', { class: 'muted small' }, `±${(s.error * 100).toFixed(0)}・予想${whole(s.expected)}・${s.n}試合`),
-);
 
 function battles(db, set) {
   const b = data.battles;

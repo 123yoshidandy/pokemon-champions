@@ -1,12 +1,13 @@
 // 構築（6体の編集と、環境への相性・相方の提案・タイプ相性・すばやさ）
 import { h, mount, typeBadges, typeBadge, icon, iconButton, pokemonCombo, nameCombo, toast, scoreClass, scoreMark, duelDamage, DUEL_LEGEND, pokeIcon } from '../ui.js';
-import { jaPokemon, jaItem, jaAbility, jaMove, jaNature, usageOf, allUsed, battleForm, isMegaStone, moveData, canMega } from '../data.js';
+import { jaPokemon, jaItem, jaAbility, jaMove, jaNature, usageOf, allUsed, battleForm, isMegaStone, moveData, canMega, loadBattleStats } from '../data.js';
 import { STATS, STAT_JA, NATURES, SP_TOTAL, SP_MAX, validateSpread } from '../stats.js';
 import { TYPE_JA } from '../types.js';
 import { defaultMember, memberBattler, encodeTeam, decodeTeam, toShowdown, fromShowdown, toJapaneseText, normalizeTeam } from '../team.js';
 import { threatReport, suggestTeammates, defenseTable, offenseTable, speedList, teamSupport, supportNames, bulkPlans, basicPlan } from '../analysis.js';
 import * as store from '../store.js';
-import { formatLabel, saveTeam } from './common.js';
+import { teamOutlook } from '../battles.js';
+import { formatLabel, saveTeam, whole, battleName, battleLine } from './common.js';
 
 const ui = { editing: null, tab: store.getPref('teamTab', 'threats'), threatN: store.getPref('threatN', 30) };
 
@@ -339,6 +340,7 @@ const TABS = [
   ['types', 'タイプ相性'],
   ['speed', 'すばやさ'],
   ['plan', '戦い方'],
+  ['battle', '実戦'],
 ];
 
 function analysisTabs(app, team, battlers, set, root) {
@@ -359,6 +361,7 @@ function analysisTabs(app, team, battlers, set, root) {
   else if (ui.tab === 'mates') body.append(matesView(app, team, set));
   else if (ui.tab === 'types') body.append(typesView(app, battlers));
   else if (ui.tab === 'plan') body.append(planView(app, battlers));
+  else if (ui.tab === 'battle') body.append(battleView(app, team));
   else body.append(speedView(app, battlers));
   return h('section', { class: 'card analysis' }, seg, body);
 }
@@ -499,4 +502,45 @@ function speedView(app, battlers) {
         r.mine ? h('span', { class: 'tag mine-tag' }, '自分') : h('span', { class: 'muted small' }, `${r.pos}位`),
       ))),
   );
+}
+
+// ---------- 実戦（公開リプレイの集計） ----------
+
+const FOES = 8;
+
+function battleView(app, team) {
+  const db = app.db;
+  const box = h('div', {}, h('p', { class: 'muted' }, '読み込み中…'));
+  if (!db.doubles || db.megaRule) {
+    mount(box, h('p', { class: 'muted' }, 'ふつうのダブルだけの集計です。'));
+    return box;
+  }
+  loadBattleStats().then((data) => {
+    if (!data) return mount(box, h('p', { class: 'muted' }, '集計のデータがありません。'));
+    const o = teamOutlook(db, data, team);
+    const points = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}`;
+    const foe = (f) => h('li', { class: 'card stat-card' },
+      h('div', { class: 'stat-link' }, pokeIcon(db, f.id, f.stone),
+        h('span', { class: 'stat-main' },
+          h('span', { class: 'stat-name' }, battleName(db, f)),
+          h('span', { class: 'muted small' }, `見込み ${points(f.edge)}ポイント・使用 ${whole(f.use)}`))),
+      h('ul', { class: 'battle-members small' }, f.members.slice().sort((a, b) => a.z - b.z).map((m) => h('li', {},
+        h('span', {}, battleName(db, m)), h('span', { class: m.verdict }, whole(m.rate)), h('span', { class: 'muted' }, `予想${whole(m.expected)}・${m.n}試合`)))));
+    const good = o.foes.filter((f) => f.edge > 0).reverse();
+    const bad = o.foes.filter((f) => f.edge < 0);
+    const section = (title, items) => [h('h3', {}, title), items.length ? h('ol', { class: 'suggest-list' }, items.slice(0, FOES).map(foe)) : h('p', { class: 'muted small' }, '件数が足りません。')];
+    mount(box,
+      h('p', { class: 'muted small' }, `Pokémon Showdown の公開リプレイ${data.battles}試合（レギュレーション ${data.regulation}・${data.from.slice(5).replace('-', '/')}〜${data.to.slice(5).replace('-', '/')}）の集計から。`),
+      h('p', {}, '環境全体への相性の見込み ', h('strong', {}, `${points(o.edge)}ポイント`), h('span', { class: 'muted small' }, `（6体のうち${o.known}体が集計にある）`)),
+      h('ul', { class: 'muted small notes' },
+        h('li', {}, '同じ腕の相手に、勝率が50%からどれだけ動くかの目安。大会の構築では、上位1割が+0.9以上、下位1割が−1.0以下'),
+        h('li', {}, 'ポケモンどうしの相性を足し合わせて、小さめに見積もった値。技や持ち物の違い、選出の仕方は入らない'),
+      ),
+      o.leads.length ? [h('h3', {}, 'この6体でよく使われる先発'), h('ol', { class: 'suggest-list' }, o.leads.slice(0, 6).map((l) => h('li', { class: 'card stat-card' },
+        h('div', { class: 'combo-mons' }, l.ids.map((id) => h('span', { class: 'combo-mon' }, pokeIcon(db, id), h('span', {}, jaPokemon(db, id))))), battleLine(l))))] : null,
+      section('苦手な相手', bad),
+      section('得意な相手', good),
+    );
+  });
+  return box;
 }

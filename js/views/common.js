@@ -1,7 +1,7 @@
 // 画面どうしで共通の処理
 import * as store from '../store.js';
 import { defaultMember } from '../team.js';
-import { jaPokemon, canMega } from '../data.js';
+import { jaPokemon, canMega, battleForm } from '../data.js';
 import { h, toast } from '../ui.js';
 
 // 構築の空いている枠に、よく使われる型で入れる
@@ -63,3 +63,11 @@ export function dataDate(db) {
   const d = db.date ?? db.meta?.date;
   return d ? d.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1/$2/$3') : '';
 }
+
+// 公開リプレイの集計の、勝率・名前の出し方
+export const whole = (v) => `${(v * 100).toFixed(0)}%`;
+export const battleName = (db, r) => (r.stone ? battleForm(db, r.id, r.stone).name : jaPokemon(db, r.id));
+export const battleLine = (s) => h('span', { class: 'stat-line' },
+  h('span', { class: `stat-rate ${s.verdict}` }, whole(s.rate)),
+  h('span', { class: 'muted small' }, `±${(s.error * 100).toFixed(0)}・予想${whole(s.expected)}・${s.n}試合`),
+);
