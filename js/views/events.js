@@ -1,16 +1,17 @@
 // 大会（実際の大会の実績。ふつうのダブルだけ）
 import { h, mount, iconButton, pokeIcon, pokemonCombo, toast } from '../ui.js';
-import { loadTournamentTeams, loadTournamentResults, loadArticles, jaPokemon, jaItem, jaAbility, jaMove, jaNature, battleForm } from '../data.js';
+import { loadTournamentTeams, loadTournamentResults, loadArticles, loadBattleStats, jaPokemon, jaItem, jaAbility, jaMove, jaNature, battleForm } from '../data.js';
 import { summarize, pokemonStats, comboStats, byRate, byUse, minUse } from '../results.js';
 import { toMember, articlesFor } from '../tournaments.js';
+import { battleRows, battleDetail } from '../battles.js';
 import { normalizeTeam } from '../team.js';
 import { saveTeam } from './common.js';
 import * as store from '../store.js';
 
-const TABS = [['teams', '勝っている構築'], ['pokemon', 'ポケモン'], ['combo', '組み合わせ']];
+const TABS = [['teams', '勝っている構築'], ['pokemon', 'ポケモン'], ['combo', '組み合わせ'], ['battle', '相性']];
 const PAGE_TEAMS = 10;
 const PAGE_ROWS = 30;
-const state = { tab: 'teams', order: 'players', placing: 1, sort: 'rate', size: 2, include: '', shown: null };
+const state = { tab: 'teams', order: 'players', placing: 1, sort: 'rate', size: 2, include: '', battle: null, vsSort: 'good', shown: null };
 
 // 読み込んだデータと、その集計（画面を開いたときに 1 回だけ）
 let data;
@@ -24,15 +25,15 @@ export function renderEvents(app, root) {
   }
   if (data === undefined) {
     mount(root, h('p', { class: 'muted' }, '読み込み中…'));
-    Promise.all([loadTournamentTeams(), loadTournamentResults(), loadArticles()]).then(([teams, results, articles]) => {
-      data = { teams, results, articles };
+    Promise.all([loadTournamentTeams(), loadTournamentResults(), loadArticles(), loadBattleStats()]).then(([teams, results, articles, battles]) => {
+      data = { teams, results, articles, battles };
       // 読み込みの間に、ほかの画面に移っていたら描かない
       if (location.hash === '#/events') renderEvents(app, root);
     });
     return;
   }
   stats ??= data.results ? summarize(db, data.results) : null;
-  if (!data.teams && !stats) {
+  if (!data.teams && !stats && !data.battles) {
     mount(root, h('p', { class: 'muted' }, '大会のデータがありません。'));
     return;
   }
@@ -40,10 +41,10 @@ export function renderEvents(app, root) {
   const redraw = () => renderEvents(app, root);
   // 切り替えたら、表示する件数は元に戻す
   const set = (patch) => { Object.assign(state, { shown: null }, patch); redraw(); };
-  const body = { teams: () => winning(app, db, set), pokemon: () => pokemon(db, set), combo: () => combos(db, set) }[state.tab]();
+  const body = { teams: () => winning(app, db, set), pokemon: () => pokemon(db, set), combo: () => combos(db, set), battle: () => battles(db, set) }[state.tab]();
 
   mount(root,
-    h('section', { class: 'page-head' },
+    state.tab === 'battle' ? h('section', { class: 'page-head' }, h('h1', {}, '実戦の相性（ダブル）')) : h('section', { class: 'page-head' },
       h('h1', {}, '大会の実績（ダブル）'),
       stats ? h('p', { class: 'muted' }, `レギュレーション ${stats.regulation}・${period(stats.from, stats.to)}・${stats.tournaments}大会・${stats.entries.length}構築（全参加者）`) : null,
       stats ? h('ul', { class: 'muted small notes' },
@@ -178,5 +179,64 @@ function combos(db, set) {
         h('div', { class: 'combo-mons' }, s.ids.map((id) => h('a', { class: 'combo-mon', href: `#/p/${id}` }, pokeIcon(db, id), h('span', {}, jaPokemon(db, id))))),
         statLine(s)))
       : h('p', { class: 'muted' }, '条件に合う組み合わせがありません。'),
+  ];
+}
+
+// ---------- 実戦の相性（公開リプレイ） ----------
+
+const whole = (v) => `${(v * 100).toFixed(0)}%`;
+const battleName = (db, r) => (r.stone ? battleForm(db, r.id, r.stone).name : jaPokemon(db, r.id));
+const battleLine = (s) => h('span', { class: 'stat-line' },
+  h('span', { class: `stat-rate ${s.verdict}` }, whole(s.rate)),
+  h('span', { class: 'muted small' }, `±${(s.error * 100).toFixed(0)}・予想${whole(s.expected)}・${s.n}試合`),
+);
+
+function battles(db, set) {
+  const b = data.battles;
+  if (!b) return h('p', { class: 'muted' }, '集計のデータがありません。');
+  const now = data.teams?.regulation ?? stats?.regulation;
+  const head = [
+    now && now !== b.regulation ? h('p', { class: 'small bad' }, `前の規定（${b.regulation}）の集計です。`) : null,
+    h('p', { class: 'muted small' }, `レギュレーション ${b.regulation}・${period(b.from, b.to)}に公開された${b.battles}試合・${b.players}人。出典: `, ext(b.source, 'Pokémon Showdown のリプレイ')),
+    h('ul', { class: 'muted small notes' },
+      h('li', {}, '「予想」は、対戦した2人のレートの差から見込まれる勝率。±は誤差の目安'),
+      h('li', {}, '色つきは、予想との差が誤差の2倍を超えるもの。たくさん比べているので、偶然のものも混じる'),
+      h('li', {}, 'そのポケモンが構築に入っている試合を数える（場に出たとは限らない）。両方の構築に入っている試合は除く'),
+    ),
+  ];
+  const d = state.battle && battleDetail(db, b, state.battle);
+  if (!d) {
+    return [...head, paged(battleRows(db, b), PAGE_ROWS, (r) => h('li', { class: 'card stat-card' },
+      h('button', { type: 'button', class: 'stat-link stat-button', onclick: () => { set({ battle: r.key }); scrollTo(0, 0); } },
+        pokeIcon(db, r.id, r.stone),
+        h('span', { class: 'stat-main' },
+          h('span', { class: 'stat-name' }, battleName(db, r)),
+          battleLine(r),
+          h('span', { class: 'muted small' }, `場に出た ${whole(r.seen)}・先発 ${whole(r.lead)}`)),
+      )))];
+  }
+  const { mon, leads } = d;
+  const vs = { good: d.vs, bad: d.vs.slice().reverse(), use: d.vs.slice().sort((x, y) => y.n - x.n) }[state.vsSort];
+  return [
+    h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => set({ battle: null }) }, '← 一覧に戻る')),
+    h('div', { class: 'card stat-card' },
+      h('a', { class: 'stat-link', href: `#/p/${mon.id}` }, pokeIcon(db, mon.id, mon.stone),
+        h('span', { class: 'stat-main' }, h('span', { class: 'stat-name' }, battleName(db, mon)), battleLine(mon),
+          h('span', { class: 'muted small' }, `場に出た ${whole(mon.seen)}・先発 ${whole(mon.lead)}`)))),
+    h('h2', {}, 'よく使われる先発'),
+    leads.length
+      ? h('ol', { class: 'suggest-list' }, leads.map((l) => h('li', { class: 'card stat-card' },
+        h('div', { class: 'combo-mons' }, l.ids.map((id) => h('span', { class: 'combo-mon' }, pokeIcon(db, id), h('span', {}, jaPokemon(db, id))))),
+        battleLine(l))))
+      : h('p', { class: 'muted' }, '件数が足りません。'),
+    h('h2', {}, '相手の構築に入っているポケモンごとの勝率'),
+    h('div', { class: 'row' }, seg([['good', '有利な順'], ['bad', '不利な順'], ['use', '試合の多い順']], state.vsSort, (vsSort) => set({ vsSort }))),
+    h('p', { class: 'muted small' }, '有利・不利は、予想との差が誤差に比べて大きい順です。'),
+    vs.length
+      ? paged(vs, PAGE_ROWS, (r) => h('li', { class: 'card stat-card' },
+        h('div', { class: 'stat-link' }, pokeIcon(db, r.id, r.stone),
+          h('span', { class: 'stat-main' }, h('span', { class: 'stat-name' }, battleName(db, r)), battleLine(r)))))
+      : h('p', { class: 'muted' }, '件数が足りません。'),
+    head,
   ];
 }

@@ -82,7 +82,7 @@ export function selectTournaments(list, { now = Date.now() } = {}) {
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 // 図鑑の id と形が違うもの（すがたの指定がないときは、使えるすがたにする）
-const SPECIES_ALIASES = { floette: 'floetteeternal', vivillon: 'vivillonfancy', maushold: 'mausholdfour' };
+export const SPECIES_ALIASES = { floette: 'floetteeternal', vivillon: 'vivillonfancy', maushold: 'mausholdfour' };
 
 /** 名前を引く表。items は、知っている持ち物の名前の一覧 */
 export function makeLookup({ dex, moves, items }) {
