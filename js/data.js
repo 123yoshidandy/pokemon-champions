@@ -31,6 +31,7 @@ export const loadBestTeams = (base = './data') => getJSON(`${base}/best-teams.js
 // 実際の大会の上位の構築と、全参加者の実績（大会の画面を開いたときに読む）。ないときは null
 export const loadTournamentTeams = (base = './data') => getJSON(`${base}/tournament-teams.json`).catch(() => null);
 export const loadTournamentResults = (base = './data') => getJSON(`${base}/tournament-results.json`).catch(() => null);
+export const loadArticles = (base = './data') => getJSON(`${base}/articles.json`).catch(() => null);
 
 // テストからも使えるように、読み込んだ JSON から db を組み立てる部分を分けている
 export function makeDB({ format, date, season, ranking, usage, dex, moves, names, history, meta, megaRule = false }) {

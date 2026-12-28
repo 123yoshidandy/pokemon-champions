@@ -1,8 +1,8 @@
 // 大会（実際の大会の実績。ふつうのダブルだけ）
 import { h, mount, iconButton, pokeIcon, pokemonCombo, toast } from '../ui.js';
-import { loadTournamentTeams, loadTournamentResults, jaPokemon, jaItem, jaAbility, jaMove, jaNature, battleForm } from '../data.js';
+import { loadTournamentTeams, loadTournamentResults, loadArticles, jaPokemon, jaItem, jaAbility, jaMove, jaNature, battleForm } from '../data.js';
 import { summarize, pokemonStats, comboStats, byRate, byUse, minUse } from '../results.js';
-import { toMember } from '../tournaments.js';
+import { toMember, articlesFor } from '../tournaments.js';
 import { normalizeTeam } from '../team.js';
 import { saveTeam } from './common.js';
 import * as store from '../store.js';
@@ -24,8 +24,8 @@ export function renderEvents(app, root) {
   }
   if (data === undefined) {
     mount(root, h('p', { class: 'muted' }, '読み込み中…'));
-    Promise.all([loadTournamentTeams(), loadTournamentResults()]).then(([teams, results]) => {
-      data = { teams, results };
+    Promise.all([loadTournamentTeams(), loadTournamentResults(), loadArticles()]).then(([teams, results, articles]) => {
+      data = { teams, results, articles };
       // 読み込みの間に、ほかの画面に移っていたら描かない
       if (location.hash === '#/events') renderEvents(app, root);
     });
@@ -108,6 +108,10 @@ function teamCard(app, db, { t, placing, record, team }) {
         h('button', { class: 'btn primary', type: 'button', onclick: () => useTeam(app, members) }, 'この構築を使う')),
     ),
     h('p', { class: 'small event-name' }, ext(t.url, t.name)),
+    articlesFor(data.articles, data.teams.regulation, team).map((a) => h('p', { class: 'small event-article' },
+      h('span', { class: 'muted' }, a.same === 6 ? '参考: ' : `似た構築の参考（${a.same}体が同じ）: `),
+      ext(a.url, a.title), a.video ? ['・', ext(a.video, '動画')] : null,
+      h('span', { class: 'muted' }, `（${a.by}）`))),
     h('div', { class: 'suggest-members' }, members.map((m) => {
       const form = battleForm(db, m.id, m.item);
       return h('a', { class: 'suggest-mon', href: `#/p/${m.id}` },

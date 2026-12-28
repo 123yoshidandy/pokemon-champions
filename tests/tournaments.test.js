@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { makeDB, megaRuleDB } from '../js/data.js';
 import { spreadFor } from '../js/team.js';
 import { buildOpponents, opponentPool, subsetOpponents } from '../js/opponents.js';
-import { tournamentOpponents, tournamentShare } from '../js/tournaments.js';
+import { tournamentOpponents, tournamentShare, articlesFor } from '../js/tournaments.js';
 import { _internal } from '../js/sim.js';
 import { regulationOf, currentRegulation, selectTournaments, makeLookup, topTeams, allEntries } from '../scripts/fetch-tournaments.mjs';
 import { encodeResults, decodeResults, summarize, pokemonStats, comboStats, minUse } from '../js/results.js';
@@ -213,5 +213,18 @@ describe('全参加者の実績', () => {
     expect(pair).toMatchObject({ n: 3, wins: 10, games: 16 });
     expect(comboStats(summary, 2, { include: 'golf' })).toEqual([]);
     expect(comboStats(summary, 6)[0].adjusted).toBeCloseTo((10 + 0.5 * 30) / 46);
+  });
+});
+
+describe('構築の解説へのリンク', () => {
+  const data = { articles: [{ title: 'x', regulation: 'M-D', core: ['a', 'b'], team: ['a', 'b', 'c', 'd', 'e', 'f'] }] };
+  const team = (...ids) => ids.map((id) => ({ id }));
+  it('軸がすべて入った構築にだけ出し、同じ数を数える', () => {
+    expect(articlesFor(data, 'M-D', team('a', 'b', 'c', 'x', 'y', 'z'))[0].same).toBe(3);
+    expect(articlesFor(data, 'M-D', team('a', 'c', 'd', 'e', 'f', 'z'))).toEqual([]);
+  });
+  it('規定が違うときと、データがないときは出さない', () => {
+    expect(articlesFor(data, 'M-E', team('a', 'b'))).toEqual([]);
+    expect(articlesFor(null, 'M-D', team('a', 'b'))).toEqual([]);
   });
 });

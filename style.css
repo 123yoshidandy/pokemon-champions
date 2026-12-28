@@ -510,6 +510,7 @@ select.top-n { padding: 4px 8px; }
 .rank-badge.sub { background: var(--card2); color: var(--text); border: 1px solid var(--line); }
 .event-actions { margin-left: auto; }
 .event-name { margin: 0 0 8px; overflow-wrap: anywhere; }
+.event-article { margin: -4px 0 8px; overflow-wrap: anywhere; }
 .event-moves { display: flex; flex-direction: column; font-size: 12px; margin-top: 2px; }
 .event-moves span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .event-sp { font-size: 11px; font-variant-numeric: tabular-nums; }

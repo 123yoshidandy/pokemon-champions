@@ -21,6 +21,17 @@ export function toMember(db, m) {
   return { id: m.id, item: m.item, ability, nature, moves: [...moves, '', '', '', ''].slice(0, 4), sp };
 }
 
+/**
+ * 構築の参考になる解説（data/articles.json）。今の規定のもので、軸のポケモンがすべて入っているものだけ
+ * @returns [{ ...article, same: 6 体のうち同じポケモンの数 }]
+ */
+export function articlesFor(data, regulation, team) {
+  const ids = new Set(team.map((m) => m.id));
+  return (data?.articles ?? [])
+    .filter((a) => a.regulation === regulation && a.core.every((id) => ids.has(id)))
+    .map((a) => ({ ...a, same: a.team.filter((id) => ids.has(id)).length }));
+}
+
 // このルールの db で使える構築か（図鑑が新しくなって、ない名前が出ることがある）
 const usableTeam = (db, team) =>
   team.length === 6 && team.every((m) => db.dex[m.id] && m.moves.every((x) => !x || db.moves[x]) && (!db.megaRule || canMega(db, m.id)));
