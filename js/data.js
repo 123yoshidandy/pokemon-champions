@@ -33,6 +33,8 @@ export const loadTournamentTeams = (base = './data') => getJSON(`${base}/tournam
 export const loadTournamentResults = (base = './data') => getJSON(`${base}/tournament-results.json`).catch(() => null);
 // 公開リプレイから集計した、選出・先発・相手ごとの勝率（手元で計算したもの）
 export const loadBattleStats = (base = './data') => getJSON(`${base}/battle-stats.json`).catch(() => null);
+// 実戦のデータから選んだ構築（手で書く）
+export const loadPicks = (base = './data') => getJSON(`${base}/picks.json`).catch(() => null);
 export const loadArticles = (base = './data') => getJSON(`${base}/articles.json`).catch(() => null);
 
 // テストからも使えるように、読み込んだ JSON から db を組み立てる部分を分けている

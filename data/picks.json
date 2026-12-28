@@ -1,0 +1,275 @@
+{
+ "regulation": "M-D",
+ "from": "2026-12-04",
+ "to": "2026-12-28",
+ "battles": 29803,
+ "doubles": [
+  {
+   "name": "ドドゲザン・メガボーマンダ",
+   "team": [
+    {
+     "id": "salamence",
+     "item": "Salamencite",
+     "ability": "Intimidate",
+     "nature": "Timid",
+     "moves": [
+      "Hyper Voice",
+      "Draco Meteor",
+      "Tailwind",
+      "Protect"
+     ],
+     "sp": [
+      2,
+      0,
+      0,
+      32,
+      0,
+      32
+     ]
+    },
+    {
+     "id": "sneasler",
+     "item": "White Herb",
+     "ability": "Unburden",
+     "nature": "Adamant",
+     "moves": [
+      "Close Combat",
+      "Dire Claw",
+      "Fake Out",
+      "Protect"
+     ],
+     "sp": [
+      2,
+      32,
+      0,
+      0,
+      0,
+      32
+     ]
+    },
+    {
+     "id": "kingambit",
+     "item": "Life Orb",
+     "ability": "Defiant",
+     "nature": "Adamant",
+     "moves": [
+      "Kowtow Cleave",
+      "Sucker Punch",
+      "Swords Dance",
+      "Protect"
+     ],
+     "sp": [
+      32,
+      32,
+      0,
+      0,
+      2,
+      0
+     ]
+    },
+    {
+     "id": "rillaboom",
+     "item": "Assault Vest",
+     "ability": "Grassy Surge",
+     "nature": "Adamant",
+     "moves": [
+      "Grassy Glide",
+      "Wood Hammer",
+      "Fake Out",
+      "High Horsepower"
+     ],
+     "sp": [
+      32,
+      32,
+      0,
+      0,
+      0,
+      2
+     ]
+    },
+    {
+     "id": "basculegion",
+     "item": "Focus Sash",
+     "ability": "Adaptability",
+     "nature": "Adamant",
+     "moves": [
+      "Wave Crash",
+      "Last Respects",
+      "Aqua Jet",
+      "Protect"
+     ],
+     "sp": [
+      2,
+      32,
+      0,
+      0,
+      0,
+      32
+     ]
+    },
+    {
+     "id": "raichu",
+     "item": "Raichunite Y",
+     "ability": "Lightning Rod",
+     "nature": "Timid",
+     "moves": [
+      "Zap Cannon",
+      "Focus Blast",
+      "Fake Out",
+      "Protect"
+     ],
+     "sp": [
+      2,
+      0,
+      0,
+      32,
+      0,
+      32
+     ]
+    }
+   ],
+   "good": [
+    "核の4体（メガボーマンダ・オオニューラ・ドドゲザン・ゴリランダー）は、公開リプレイの819試合・120人で、同じ腕の相手への予想より勝率が+6.7ポイント（±2.0）。大会の556試合では、平均より+11.6ポイント",
+    "核の4体は、先に選んでおいて、あとから集めた12,000試合でも+6.3ポイント（±2.6）だった",
+    "先発は、ドドゲザン・メガボーマンダ（+13.2±5.3）、オオニューラ・メガボーマンダ（+7.3±4.3）が良い（核の4体＋イダイトウの構築）"
+   ],
+   "bad": [
+    "メガライチュウYの枠は、59試合・11人分しかなく、まだ候補。ヒードラン（シュカのみ）に替えた形との差も、誤差の範囲",
+    "メガカイリュー（−9.2±6.6）とイエッサン♀（−5.4±6.0）のいる構築には、勝率が予想を下回っている（誤差は大きい）"
+   ]
+  },
+  {
+   "name": "メガリザードンY・レジドラゴ",
+   "team": [
+    {
+     "id": "charizard",
+     "item": "Charizardite Y",
+     "ability": "Blaze",
+     "nature": "Modest",
+     "moves": [
+      "Heat Wave",
+      "Weather Ball",
+      "Solar Beam",
+      "Protect"
+     ],
+     "sp": [
+      2,
+      0,
+      0,
+      32,
+      0,
+      32
+     ]
+    },
+    {
+     "id": "indeedeef",
+     "item": "Rocky Helmet",
+     "ability": "Psychic Surge",
+     "nature": "Bold",
+     "moves": [
+      "Follow Me",
+      "Helping Hand",
+      "Psychic",
+      "Protect"
+     ],
+     "sp": [
+      32,
+      0,
+      32,
+      0,
+      2,
+      0
+     ]
+    },
+    {
+     "id": "regidrago",
+     "item": "Life Orb",
+     "ability": "Dragon's Maw",
+     "nature": "Timid",
+     "moves": [
+      "Dragon Energy",
+      "Draco Meteor",
+      "Earth Power",
+      "Protect"
+     ],
+     "sp": [
+      2,
+      0,
+      0,
+      32,
+      0,
+      32
+     ]
+    },
+    {
+     "id": "whimsicott",
+     "item": "Focus Sash",
+     "ability": "Prankster",
+     "nature": "Timid",
+     "moves": [
+      "Tailwind",
+      "Moonblast",
+      "Encore",
+      "Protect"
+     ],
+     "sp": [
+      2,
+      0,
+      0,
+      32,
+      0,
+      32
+     ]
+    },
+    {
+     "id": "metagross",
+     "item": "Metagrossite",
+     "ability": "Clear Body",
+     "nature": "Adamant",
+     "moves": [
+      "Psychic Fangs",
+      "Iron Head",
+      "Stomping Tantrum",
+      "Protect"
+     ],
+     "sp": [
+      2,
+      32,
+      0,
+      0,
+      0,
+      32
+     ]
+    },
+    {
+     "id": "sneasler",
+     "item": "Psychic Seed",
+     "ability": "Unburden",
+     "nature": "Adamant",
+     "moves": [
+      "Close Combat",
+      "Dire Claw",
+      "Rock Tomb",
+      "Protect"
+     ],
+     "sp": [
+      2,
+      32,
+      0,
+      0,
+      0,
+      32
+     ]
+    }
+   ],
+   "good": [
+    "6体が同じ構築で、公開リプレイの1,278試合・162人の勝率が、予想より+6.7ポイント（±1.6）。1人の試合が多いので、その影響をならすと+5.6ポイント（±2.3）。大会の435試合では、平均より+3.5ポイント",
+    "6体が同じ構築で、試合と人数が足りる12組のうち、先に集めた18,000試合とあとの12,000試合の両方で、誤差の2倍を超えて予想を上回ったのはこれだけ",
+    "先発は、イエッサン♀・レジドラゴ（+12.1±4.3）、レジドラゴ・エルフーン（+10.5±3.3）が良い"
+   ],
+   "bad": [
+    "エルフーン・イエッサン♀・アシレーヌのいる構築とは、ほぼ予想どおり（+0〜1ポイント）で、有利が取れていない"
+   ]
+  }
+ ]
+}

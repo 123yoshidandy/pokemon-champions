@@ -1,14 +1,15 @@
 // おすすめの構築（環境データから6体を提案する）
 import { h, mount, typeBadges, typeBadge, pokemonCombo, iconButton, icon, toast, pokeIcon } from '../ui.js';
-import { jaPokemon, jaItem, jaMove, loadBestTeams } from '../data.js';
+import { jaPokemon, jaItem, jaMove, jaNature, loadBestTeams, loadPicks } from '../data.js';
 import { basicPlan, WEATHER_JA } from '../analysis.js';
 import { suggestTeams, STYLES, stylesFor, bestTeam, BEST_OPTS, minorAxisTeams, MINOR_FROM, describeTeam } from '../suggest.js';
 import * as store from '../store.js';
 import { formatLabel, saveTeam } from './common.js';
 
 const MODES = [
+  ['picks', '実戦'],
   ['best', '強い候補'],
-  ['custom', '条件を選ぶ'],
+  ['custom', '条件'],
   ['minor', 'マイナー軸'],
 ];
 
@@ -35,14 +36,18 @@ const save = () => {
 // 事前に計算した一番の構築（undefined は読み込み前、null はなし）と、その説明（ルールごと）
 const precomputed = { data: undefined, desc: new Map() };
 
+// 実戦のデータから選んだ構築（undefined は読み込み前）
+const picks = { data: undefined, list: null };
+
 export function renderSuggest(app, root) {
   const db = app.db;
-  if (!MODES.some(([k]) => k === state.mode)) state.mode = 'custom';
+  // 実戦のデータから選んだ構築は、ふつうのダブルだけにある
+  const modes = MODES.filter(([k]) => k !== 'picks' || app.key === 'doubles');
   // シングルでは、ダブルだけのスタイル（介護）を選べない
   if (!stylesFor(db).some(([k]) => k === state.style)) state.style = '';
   const team = store.getTeam(app.key).filter(Boolean);
   const axis = state.useTeam && team.length ? team.slice(0, 5).map((m) => m.id) : state.axis.filter((id) => id && db.dex[id]);
-  const mode = state.mode;
+  const mode = modes.some(([k]) => k === state.mode) ? state.mode : 'custom';
   const key = JSON.stringify(mode === 'best' ? [app.key, db.date, mode]
     : [app.key, db.date, mode, mode === 'custom' ? axis : null, state.style, state.pool, state.threats]);
   const redraw = () => { save(); renderSuggest(app, root); };
@@ -50,6 +55,12 @@ export function renderSuggest(app, root) {
   // 一番の構築は、事前の計算（データの版が同じもの）があれば、それを出す
   if (mode === 'best' && precomputed.data === undefined) {
     loadBestTeams().then((d) => { precomputed.data = d; redraw(); });
+  }
+  if (mode === 'picks' && picks.data === undefined) {
+    loadPicks().then((d) => { picks.data = d; redraw(); });
+  }
+  if (mode === 'picks' && picks.data && !picks.list) {
+    picks.list = picks.data.doubles.map((x) => ({ ...describeTeam(db, x.team, { threats: BEST_OPTS.threats }), pick: x }));
   }
   // ルールごとに、データの版が同じものだけを使う（1つのルールの計算だけが失敗して古い、ということがあるので）
   const entry = mode === 'best' ? precomputed.data?.rules?.[app.key] : null;
@@ -113,6 +124,10 @@ export function renderSuggest(app, root) {
   ];
 
   const modeBody = {
+    picks: picks.data
+      ? [h('p', { class: 'muted small' }, `レギュレーション${picks.data.regulation}の公開リプレイ${picks.data.battles.toLocaleString()}試合（${picks.data.from}〜${picks.data.to}）と大会の結果から、勝率が高く、あとから集めた試合でも崩れなかった構築を選びました。上ほど有力です。`),
+        h('p', { class: 'warnings' }, '勝率には、使っている人の腕も混じっています。能力ポイントは公開されていないので、標準的な配分を当てています。')]
+      : [h('p', { class: 'muted' }, picks.data === null ? 'データを読み込めませんでした。' : '読み込み中…')],
     best: pre
       ? [h('p', { class: 'muted small' }, pre.seeds
         ? `使用率の上位50体の、よく使われる型だけで組み、${opponentLabel(pre)}と、選出からターンを追って戦わせるシミュレーションで強かった構築の候補です。探索を${pre.seeds.length}通りのシードでまわし、それぞれで勝率が最も高かった構築を、共通の相手で測り直して並べています（${dateTime(pre.generatedAt)} に計算）。`
@@ -142,15 +157,16 @@ export function renderSuggest(app, root) {
       h('p', { class: 'muted small' }, `環境の上位の相手に有利なメンバーがそろい、弱点が重なりにくく、よく組まれる組み合わせを優先して6体を選びます。${db.doubles ? 'おいかぜ・トリックルーム・壁・いかく・ねこだましなど、味方を助ける技や特性の効果も入れて比べます。' : ''}`),
     ),
     h('section', { class: 'card' },
-      h('div', { class: 'seg tabs' }, MODES.map(([k, label]) =>
+      h('div', { class: 'seg tabs' }, modes.map(([k, label]) =>
         h('button', { type: 'button', class: mode === k ? 'on' : '', onclick: () => { state.mode = k; redraw(); } }, label))),
       modeBody,
-      pre ? null : h('div', { class: 'row mt' },
+      pre || mode === 'picks' ? null : h('div', { class: 'row mt' },
         h('button', { class: 'btn primary', type: 'button', disabled: state.busy, onclick: run }, icon('wand'), state.busy ? '計算中…' : '提案する'),
         stale ? h('span', { class: 'muted small' }, '条件を変えました。もう一度押すと出し直します') : null,
       ),
     ),
-    pre ? results(app, db, precomputed.desc.get(app.key), { style: '', threats: BEST_OPTS.threats })
+    mode === 'picks' ? (picks.data && picks.list ? results(app, db, picks.list, { style: '', threats: BEST_OPTS.threats }) : null)
+      : pre ? results(app, db, precomputed.desc.get(app.key), { style: '', threats: BEST_OPTS.threats })
       : state.result ? results(app, db, state.result.list) : null,
   );
 }
@@ -193,13 +209,14 @@ function results(app, db, list, info = state.result) {
           h('span', { class: 'muted small' }, b.item ? jaItem(db, b.item) : '持ち物なし'),
         ))),
       h('div', { class: 'reasons' },
+        s.pick ? pickLines(db, s.pick) : null,
         s.sim ? simLines(db, s.sim, list[0].sim) : null,
         s.axis ? h('span', { class: 'reason' }, h('span', { class: 'tag axis-tag' }, `軸: ${jaPokemon(db, s.axis.id)}（${db.rankOf.get(s.axis.id)?.pos}位）`), ` 上位${threatsN}体のうち${s.axis.answers.length}体に有利`) : null,
         h('span', { class: `reason${s.eval.holes.length ? ' bad' : ''}` },
           s.eval.holes.length
             ? `上位${threatsN}体のうち、有利なメンバーがいない相手: ${s.eval.holes.map((id) => jaPokemon(db, id)).join('、')}`
             : `上位${threatsN}体のどれにも、有利なメンバーがいる`),
-        planLine(db, s.battlers),
+        s.pick ? null : planLine(db, s.battlers),
         s.eval.support.length ? h('span', { class: 'reason' }, `味方を助ける: ${s.eval.support.join('・')}`) : null,
         s.eval.misfits.length
           ? h('span', { class: 'reason bad' }, `天気が合わない: ${s.eval.misfits.map((x) => `${jaPokemon(db, x.id)}（${WEATHER_JA[x.need]}がない）`).join('、')}`)
@@ -225,6 +242,19 @@ function useTeam(app, team) {
   store.setTeam(app.key, team);
   toast('構築に入れました');
   app.go('#/team');
+}
+
+// 実戦のデータから選んだ構築の、根拠・弱いところ・型
+function pickLines(db, x) {
+  return [
+    x.good.map((t) => h('span', { class: 'reason' }, t)),
+    x.bad.map((t) => h('span', { class: 'reason bad' }, t)),
+    h('details', { class: 'more-opts' },
+      h('summary', {}, '技・性格・能力ポイント'),
+      h('p', { class: 'muted small' }, '能力ポイントは、HP-攻撃-防御-特攻-特防-素早さの順'),
+      x.team.map((m) => h('p', { class: 'small' }, h('strong', {}, jaPokemon(db, m.id)),
+        ` ${jaNature(db, m.nature)}・${m.sp.join('-')}`, h('br'), m.moves.map((v) => jaMove(db, v)).join(' / ')))),
+  ];
 }
 
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
