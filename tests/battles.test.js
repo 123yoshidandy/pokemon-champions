@@ -1,7 +1,7 @@
 // 公開リプレイの集計。決めた記録で確かめる
 import { describe, it, expect } from 'vitest';
 import { makeLookup } from '../scripts/fetch-tournaments.mjs';
-import { parseBattle, battleStats, rateOf } from '../scripts/battle-stats.mjs';
+import { parseBattle, battleStats, rateOf, autoPlayers } from '../scripts/battle-stats.mjs';
 import { battleRows, battleDetail, teamOutlook } from '../js/battles.js';
 
 const names = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot'];
@@ -44,6 +44,13 @@ describe('公開リプレイの集計', () => {
     expect(rateOf([row(1, 'a', 100), row(0, 'b')]).expected).toBeCloseTo(0.589, 2);
   });
 
+  it('人には無理な量をこなす対戦者だけを、自動対戦とみなす', () => {
+    const at = (p1, h) => ({ p1, p2: `x${p1}${h}`, time: 1796083200 + h * 3600 });
+    const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+    const games = [...range(40, (i) => at('oneday', i / 10)), ...range(160, (i) => at('always', i * 5)), ...range(39, (i) => at('human', i / 10)), ...range(160, (i) => at('evening', Math.floor(i / 10) * 24 + (i % 10) / 3))];
+    expect([...autoPlayers(games)].sort()).toEqual(['always', 'oneday']);
+  });
+
   it('対戦者を区別する値は、集計に残らない', () => {
     const s = battleStats([parseBattle(lookup, battle({ p1: 'SECRET1', p2: 'SECRET2' }))], LOOSE);
     expect(JSON.stringify(s)).not.toContain('SECRET');
@@ -72,8 +79,7 @@ describe('公開リプレイの集計', () => {
     const o = teamOutlook({ dex }, data, [{ id: 'alpha', item: '' }, { id: 'bravo', item: '' }, { id: 'echo', item: '' }, null]);
     expect(o.known).toBe(2);
     expect(o.foes.map((f) => f.id)).toEqual(['charlie', 'delta']);
-    expect(o.foes[0].edge).toBeCloseTo(-0.06 * 0.15, 6);
-    expect(o.edge).toBeCloseTo(0.4 * -0.06 * 0.15 + 0.1 * 0.06 * 0.05, 6);
+    expect(o.foes.map((f) => +f.lean.toFixed(6))).toEqual([-0.15, 0.05]);
     expect(o.leads.map((l) => [l.ids, l.n])).toEqual([[['alpha', 'bravo'], 70]]);
   });
 });

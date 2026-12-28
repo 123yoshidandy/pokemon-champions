@@ -518,28 +518,26 @@ function battleView(app, team) {
   loadBattleStats().then((data) => {
     if (!data) return mount(box, h('p', { class: 'muted' }, '集計のデータがありません。'));
     const o = teamOutlook(db, data, team);
-    const points = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}`;
     const foe = (f) => h('li', { class: 'card stat-card' },
       h('div', { class: 'stat-link' }, pokeIcon(db, f.id, f.stone),
         h('span', { class: 'stat-main' },
           h('span', { class: 'stat-name' }, battleName(db, f)),
-          h('span', { class: 'muted small' }, `見込み ${points(f.edge)}ポイント・使用 ${whole(f.use)}`))),
+          h('span', { class: 'muted small' }, `使用 ${whole(f.use)}`))),
       h('ul', { class: 'battle-members small' }, f.members.slice().sort((a, b) => a.z - b.z).map((m) => h('li', {},
         h('span', {}, battleName(db, m)), h('span', { class: m.verdict }, whole(m.rate)), h('span', { class: 'muted' }, `予想${whole(m.expected)}・${m.n}試合`)))));
-    const good = o.foes.filter((f) => f.edge > 0).reverse();
-    const bad = o.foes.filter((f) => f.edge < 0);
+    const good = o.foes.filter((f) => f.lean > 0).reverse();
+    const bad = o.foes.filter((f) => f.lean < 0);
     const section = (title, items) => [h('h3', {}, title), items.length ? h('ol', { class: 'suggest-list' }, items.slice(0, FOES).map(foe)) : h('p', { class: 'muted small' }, '件数が足りません。')];
     mount(box,
       h('p', { class: 'muted small' }, `Pokémon Showdown の公開リプレイ${data.battles}試合（レギュレーション ${data.regulation}・${data.from.slice(5).replace('-', '/')}〜${data.to.slice(5).replace('-', '/')}）の集計から。`),
-      h('p', {}, '環境全体への相性の見込み ', h('strong', {}, `${points(o.edge)}ポイント`), h('span', { class: 'muted small' }, `（6体のうち${o.known}体が集計にある）`)),
       h('ul', { class: 'muted small notes' },
-        h('li', {}, '同じ腕の相手に、勝率が50%からどれだけ動くかの目安。大会の構築では、上位1割が+1.1以上、下位1割が−1.2以下'),
-        h('li', {}, 'ポケモンどうしの相性を足し合わせて、小さめに見積もった値。技や持ち物の違い、選出の仕方は入らない'),
+        h('li', {}, `6体のうち${o.known}体が集計にある。相手の構築にそのポケモンがいるときの、自分の6体それぞれの勝率を並べる`),
+        h('li', {}, 'ポケモンごとの勝率を足し合わせても、構築どうしの勝率は予想できなかった。1体ずつの参考として見る'),
       ),
       o.leads.length ? [h('h3', {}, 'この6体でよく使われる先発'), h('ol', { class: 'suggest-list' }, o.leads.slice(0, 6).map((l) => h('li', { class: 'card stat-card' },
         h('div', { class: 'combo-mons' }, l.ids.map((id) => h('span', { class: 'combo-mon' }, pokeIcon(db, id), h('span', {}, jaPokemon(db, id))))), battleLine(l))))] : null,
-      section('苦手な相手', bad),
-      section('得意な相手', good),
+      section('勝率が低めの相手', bad),
+      section('勝率が高めの相手', good),
     );
   });
   return box;

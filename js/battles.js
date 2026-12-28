@@ -5,8 +5,6 @@ import { isMegaStone } from './data.js';
 const CLEAR = 2;
 // 組ごとの差を、件数が少ないほど0に寄せる強さ（試合数）
 const PAIR_PRIOR = 200;
-// 6体と6体の差の合計を、勝率の見込みに直す倍率。学ぶ人と確かめる人を分けて測った傾き（0.059±0.020）
-const TEAM_SLOPE = 0.06;
 
 const cell = ([n, rate, expected, error]) => {
   const z = error ? (rate - expected) / error : 0;
@@ -37,9 +35,9 @@ export function battleDetail(db, data, key) {
 }
 
 /**
- * 構築の、実戦の数字から見た相性
- * @returns { edge: 環境全体への勝率の上乗せの見込み, known: 集計にある自分のポケモンの数,
- *   foes: [{ key, id, stone, use, edge, members: [{ id, stone, ...勝率 }] }]（苦手な順）, leads: [{ ids, ...勝率 }]（試合の多い順） }
+ * 構築の、実戦の数字から見た相性。足し合わせても構築の勝率は予想できなかったので、並べ替えにだけ使う
+ * @returns { known: 集計にある自分のポケモンの数,
+ *   foes: [{ key, id, stone, use, lean: 縮めた差の合計, members: [{ id, stone, ...勝率 }] }]（苦手な順）, leads: [{ ids, ...勝率 }]（試合の多い順） }
  */
 export function teamOutlook(db, data, team) {
   const mine = team.filter(Boolean).map((m) => (isMegaStone(db, m.id, m.item) ? `${m.id}|${m.item}` : m.id));
@@ -49,13 +47,13 @@ export function teamOutlook(db, data, team) {
     for (const [j, ...c] of data.mons[i].vs) {
       if (mine.includes(data.keys[j]) || !db.dex[split(data.keys[j]).id]) continue;
       let f = foes.get(j);
-      if (!f) foes.set(j, (f = { ...split(data.keys[j]), use: data.mons[j].use, edge: 0, members: [] }));
+      if (!f) foes.set(j, (f = { ...split(data.keys[j]), use: data.mons[j].use, lean: 0, members: [] }));
       const s = cell(c);
-      f.edge += (TEAM_SLOPE * (s.rate - s.expected) * s.n) / (s.n + PAIR_PRIOR);
+      f.lean += ((s.rate - s.expected) * s.n) / (s.n + PAIR_PRIOR);
       f.members.push({ ...split(data.keys[i]), ...s });
     }
   }
-  const list = [...foes.values()].sort((a, b) => a.edge - b.edge);
+  const list = [...foes.values()].sort((a, b) => a.lean - b.lean);
   // 同じ2体でも、ポケモンごとの集計で数える試合が少し違うので、多いほうを使う
   const ids = new Set(team.filter(Boolean).map((m) => m.id));
   const leads = new Map();
@@ -67,7 +65,6 @@ export function teamOutlook(db, data, team) {
     }
   }
   return {
-    edge: list.reduce((a, f) => a + f.use * f.edge, 0),
     known: at.length,
     foes: list,
     leads: [...leads.values()].sort((a, b) => b.n - a.n),

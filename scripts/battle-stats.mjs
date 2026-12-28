@@ -13,11 +13,28 @@ const REGULATION = 'M-D';
 // [試合数, 人数] の下限。人数は、自分側と相手側の少ないほう。これより少ないものは書き出さない（件数が少ないと、数人の成績だけで決まる）
 const MIN = { mon: [200, 30], vs: [80, 20], lead: [40, 10] };
 const MAX_LEADS = 8;
+// 自動対戦とみなす量（リプレイの標本の中で）：1日の試合数、または合計の試合数と、出現した時間帯の数
+const AUTO = { day: 40, total: 150, hours: 20 };
 // レートの差 100 あたりの、勝ちやすさ（ロジットの傾き。同じリプレイから求めた）
 const RATING_SLOPE = 0.36;
 
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const baseName = (s) => norm(String(s).split('-')[0]);
+
+/** 人には無理な量をこなしている対戦者（自動対戦のアカウント）。games は { p1, p2, time } の一覧 */
+export function autoPlayers(games, limit = AUTO) {
+  const players = new Map();
+  for (const { p1, p2, time } of games) {
+    const t = new Date(time * 1000).toISOString();
+    for (const p of [p1, p2]) {
+      const v = players.get(p) ?? players.set(p, { n: 0, days: new Map(), hours: new Set() }).get(p);
+      v.n++;
+      v.days.set(t.slice(0, 10), (v.days.get(t.slice(0, 10)) ?? 0) + 1);
+      v.hours.add(t.slice(11, 13));
+    }
+  }
+  return new Set([...players].filter(([, v]) => Math.max(...v.days.values()) >= limit.day || (v.n >= limit.total && v.hours.size >= limit.hours)).map(([p]) => p));
+}
 
 /** リプレイの記録を、両者の6体・場に出た順・勝者にする。読めないものは null */
 export function parseBattle(lookup, { log, ...x }) {
@@ -114,6 +131,7 @@ async function main() {
   const [dex, names] = await Promise.all([json('pokedex.json'), json('names-ja.json')]);
   const lookup = makeLookup({ dex, moves: {}, items: [...new Set([...Object.keys(names.items), ...(await json('tournament-results.json')).keys.map((k) => k[1])])] });
   const ids = new Set();
+  const games = [];
   const battles = [];
   const players = new Set();
   let from = Infinity;
@@ -124,18 +142,21 @@ async function main() {
       const x = JSON.parse(line);
       if (ids.has(x.id)) continue;
       ids.add(x.id);
-      const b = parseBattle(lookup, x);
-      if (!b) continue;
-      battles.push(b);
-      players.add(x.p1).add(x.p2);
-      from = Math.min(from, x.time);
-      to = Math.max(to, x.time);
+      games.push({ p1: x.p1, p2: x.p2, time: x.time, sides: parseBattle(lookup, x) });
     }
+  }
+  const auto = autoPlayers(games);
+  for (const { p1, p2, time, sides } of games) {
+    if (!sides || auto.has(p1) || auto.has(p2)) continue;
+    battles.push(sides);
+    players.add(p1).add(p2);
+    from = Math.min(from, time);
+    to = Math.max(to, time);
   }
   const date = (t) => new Date(t * 1000).toISOString().slice(0, 10);
   const out = { source: 'https://replay.pokemonshowdown.com/', regulation: REGULATION, from: date(from), to: date(to), battles: battles.length, players: players.size, ...battleStats(battles) };
   await writeFile(new URL('battle-stats.json', DATA), `${JSON.stringify(out)}\n`);
-  console.log(`${ids.size}件のうち${battles.length}試合・${players.size}人 → ${out.keys.length}種類`);
+  console.log(`${ids.size}件のうち${battles.length}試合・${players.size}人（自動対戦とみなした${auto.size}アカウントの試合は除く） → ${out.keys.length}種類`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

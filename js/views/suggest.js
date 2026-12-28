@@ -125,7 +125,7 @@ export function renderSuggest(app, root) {
 
   const modeBody = {
     picks: picks.data
-      ? [h('p', { class: 'muted small' }, `レギュレーション${picks.data.regulation}の公開リプレイ${picks.data.battles.toLocaleString()}試合（${picks.data.from}〜${picks.data.to}）と大会の結果から、勝率が高く、あとから集めた試合でも崩れなかった構築を選びました。上ほど有力です。`),
+      ? [h('p', { class: 'muted small' }, `レギュレーション${picks.data.regulation}の大会の結果と公開リプレイから選んだ、いま一番有力な構築です。`),
         h('p', { class: 'warnings' }, '勝率には、使っている人の腕も混じっています。能力ポイントは公開されていないので、標準的な配分を当てています。')]
       : [h('p', { class: 'muted' }, picks.data === null ? 'データを読み込めませんでした。' : '読み込み中…')],
     best: pre
